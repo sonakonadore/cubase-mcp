@@ -126,7 +126,18 @@ class CubaseBridge:
 
     # ------------------------------------------------------------ handshake
     def connect(self, timeout: float = 4.0) -> Dict[str, Any]:
-        info = self.request("hello", timeout=timeout)
+        if getattr(self.link, "created_virtual", ()):
+            # Cubase can bind its surface several seconds after CoreMIDI exposes the ports.
+            deadline = time.monotonic() + max(timeout, 15)
+            while True:
+                try:
+                    info = self.request("hello", timeout=min(timeout, 1))
+                    break
+                except CubaseError as exc:
+                    if not str(exc).startswith("timeout waiting") or time.monotonic() >= deadline:
+                        raise
+        else:
+            info = self.request("hello", timeout=timeout)
         keys: List[str] = []
         kinds: List[str] = []
         off = 0

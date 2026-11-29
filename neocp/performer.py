@@ -46,7 +46,11 @@ def play_notes(link: Link, notes: List[Dict], bpm: float, channel: int = 0,
                 left = target - now
                 if left <= 0:
                     break
-                time.sleep(left - 0.002 if left > 0.004 else 0)
+                delay = left - 0.002 if left > 0.004 else 0
+                if stop is not None and stop.wait(delay):
+                    return {"notes": len(notes), "stopped": True}
+                if stop is None:
+                    time.sleep(delay)
             max_late = max(max_late, time.perf_counter() - target)
             link.send_note(kind, ch, pitch, vel)
             if kind == "on":

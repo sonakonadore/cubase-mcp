@@ -1,3 +1,7 @@
+# Cubase 14 MCP
+
+macOS용 Cubase 14 개인 포크. 기존 Ableton MCP의 도구 이름 61개를 유지하며 실시간 믹서 제어, DAWproject 편집, Serum 2·Omnisphere 작업을 제공한다. [한국어 사용 가이드와 실기 검증 결과](docs/CUBASE14-KO.md) · [시작 프로젝트](examples/Cubase%20MCP%20Starter.dawproject)
+
 # NeoCP — AI co-producer for Cubase
 
 > 📘 **Guía completa de configuración (Cubase, puertos MIDI, grabación de notas y escucha con BlackHole, VoiceMeeter o loopback): [docs/CONFIGURAR_CUBASE.md](docs/CONFIGURAR_CUBASE.md)**
