@@ -1,0 +1,77 @@
+{
+  "host": "Cubase Pro 14.0.10 on macOS",
+  "mach_o": {
+    "tool": "CraftAnything 0.6.1",
+    "subject": {
+      "kind": "mach-o-fat",
+      "name": "Cubase 14",
+      "sha256": "c753df7b66d4a8aa3422584109a61ec044d6dfc45252a17db9482e26c064e36f"
+    },
+    "evidence_id": "ev_a7e63e685323b491e0dea54af205a2357cd512976a084568b0a53210aab32150",
+    "slices": [
+      {
+        "align": 16384,
+        "architecture": "x86_64",
+        "bits": 64,
+        "cpusubtype": "0x3",
+        "cputype": "0x1000007",
+        "file_type": "execute",
+        "offset": 16384,
+        "size": 100899536
+      },
+      {
+        "align": 16384,
+        "architecture": "arm64",
+        "bits": 64,
+        "cpusubtype": "0x0",
+        "cputype": "0x100000c",
+        "file_type": "execute",
+        "offset": 100925440,
+        "size": 76848528
+      }
+    ]
+  },
+  "component": {
+    "tool": "REA 6.10.1",
+    "operation": "inspect_macho",
+    "subject": {
+      "identity": {
+        "kind": "file",
+        "sha256": "a08046c35cd45da846049b3f9379c1015cfeb008312ffbac0c8b6c00fcd1473e",
+        "selection": {
+          "kind": "universal-slice",
+          "offset": 1785856,
+          "size": 1740032,
+          "cpu_type": 16777228,
+          "cpu_subtype": 0
+        },
+        "format": "mach-o-universal",
+        "architecture": "arm64"
+      },
+      "name": "DAWproject",
+      "local_path": "/Applications/Cubase 14.app/Contents/Components/DAWproject.bundle/Contents/MacOS/DAWproject"
+    },
+    "evidence_id": "ev_536a10531481698cd852974f8b4a844b4a245cf0c0f5ec642b12076224d189ee"
+  },
+  "public_entry_points": {
+    "tool": "Ghidra 11.4.2",
+    "component": "DAWproject (arm64)",
+    "functions": [
+      {
+        "name": "GetPluginFactory",
+        "decompiled": true,
+        "instruction_count": 80
+      },
+      {
+        "name": "bundleEntry",
+        "decompiled": true,
+        "instruction_count": 106
+      },
+      {
+        "name": "bundleExit",
+        "decompiled": true,
+        "instruction_count": 35
+      }
+    ]
+  }
+}
