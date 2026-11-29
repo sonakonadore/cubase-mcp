@@ -47,6 +47,18 @@ Cubase는 내보낼 때 시간축을 초로 기록할 수 있다. 일정한 템�
 - 설치된 Serum 2.1.4의 상태 스키마는 10이었다. 악기·FX를 각각 48 kHz, 2초로 렌더했다. 네이티브 프리셋 재가져오기, VST3·AU 내보내기, Omnisphere 팩토리 패치의 VST3 내보내기를 확인했다.
 - CraftAnything 0.6.1로 설치된 Cubase 실행 파일의 x86_64와 arm64 슬라이스를 확인했다. REA 6.10.1로 DAWproject 번들의 arm64 Mach-O를 검사했고, Ghidra 11.4.2로 같은 모듈의 공개 진입점 `GetPluginFactory`, `bundleEntry`, `bundleExit`를 디컴파일했다. 실제 제어는 MIDI Remote와 DAWproject를 사용한다. [로컬 바이너리 관측값](cubase14-binary-evidence.json) · [Steinberg DirectAccess](https://steinbergmedia.github.io/midiremote_api_doc/advanced-topics/direct-access/) · [DAWproject 포맷](https://github.com/bitwig/dawproject)
 
+## 오디오 분석 가속
+
+Rust 1.74 이상과 Cargo가 있으면 설치한 MCP 가상환경의 Python으로 아래 명령을 실행한다.
+
+```sh
+.venv/bin/python scripts/build_audio_accelerator.py
+```
+
+오디오 분석의 트루피크 기본 설정(4배 오버샘플링, 모노·스테레오)에 Rust를 자동 사용한다. 네이티브 라이브러리가 없거나 입력이 기본 설정과 다르면 NumPy로 계산한다. `CUBASE_MCP_DISABLE_RUST=1`로 실행하면 항상 NumPy를 사용한다. 템포 감지는 60~200 BPM 후보와 보간에 필요한 인접 지연까지만 계산한다.
+
+이 Mac에서 합성한 48 kHz 스테레오 120초 입력을 분석했을 때 트루피크 중앙값은 360 ms에서 82 ms로 줄었다. 전체 분석은 3.27초에서 2.74초로 줄었으며 보고서의 수치는 같았다.
+
 ## 다시 설치할 때
 
 현재 설치된 가상환경에는 서버와 네이티브 호스트가 들어 있다. 같은 저장소를 새로 설치할 때는 저장소 루트에서 다음 명령을 실행한다. 마지막 빌드에는 Apple 명령줄 도구와 `pluginterfaces` 폴더가 들어 있는 Steinberg VST3 SDK가 필요하다.

@@ -21,4 +21,5 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libjack-dev libportaudio2
       - run: pip install -e ".[dev]" "${{ matrix.mcp }}"
       - run: python scripts/build_midi_remote.py && git diff --exit-code -- neocp/midi_remote
+      - run: python scripts/build_audio_accelerator.py
       - run: pytest -q

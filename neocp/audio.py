@@ -1,4 +1,4 @@
-"""Audio analysis ("ears") – pure numpy, no scipy needed.
+"""Audio analysis ("ears") with NumPy and optional Rust kernels.
 
 Gives the model an objective description of what Cubase sounds like: loudness (LUFS / true peak /
 LRA), dynamics, stereo image, spectral balance and resonances, tempo, key, chords and monophonic
@@ -7,9 +7,12 @@ melody transcription, plus mixing suggestions.
 from __future__ import annotations
 
 import math
+from functools import lru_cache
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
+
+from . import _native_dsp
 
 NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
@@ -130,16 +133,35 @@ def loudness(audio: np.ndarray, sr: int) -> Dict[str, Any]:
             "sample_peak_dbfs": round(db(sample_peak), 2), "true_peak_dbtp": round(db(true_peak(a)), 2)}
 
 
+@lru_cache(maxsize=1)
+def _default_peak_kernels() -> np.ndarray:
+    kernels = np.array([_peak_kernel(phase, 4, 12) for phase in range(1, 4)])
+    kernels.flags.writeable = False
+    return kernels
+
+
+def _peak_kernel(phase: int, factor: int, taps: int) -> np.ndarray:
+    positions = np.arange(-taps // 2 + 1, taps // 2 + 1) - phase / factor
+    h = np.sinc(positions) * np.hanning(len(positions) + 2)[1:-1]
+    return h / h.sum()
+
+
 def true_peak(a: np.ndarray, factor: int = 4, taps_per_phase: int = 12, max_samples: int = 48000 * 300) -> float:
     """BS.1770-style true peak: 4x polyphase windowed-sinc interpolation."""
     a = to_float(a)[:max_samples]
     if a.size == 0:
         return 0.0
+    kernels = None
+    if factor == 4 and taps_per_phase == 12:
+        kernels = _default_peak_kernels()
+        if len(a) >= 12 and a.ndim == 2 and a.shape[1] in (1, 2):
+            peak = _native_dsp.true_peak(a, kernels)
+            if peak is not None:
+                return peak
     peak = float(np.max(np.abs(a)))
-    for ph in range(1, factor):
-        t = (np.arange(-taps_per_phase // 2 + 1, taps_per_phase // 2 + 1) - ph / factor)
-        h = np.sinc(t) * np.hanning(len(t) + 2)[1:-1]
-        h /= h.sum()
+    if kernels is None:
+        kernels = (_peak_kernel(phase, factor, taps_per_phase) for phase in range(1, factor))
+    for h in kernels:
         for c in range(a.shape[1]):
             y = np.convolve(a[:, c], h, mode="same")
             peak = max(peak, float(np.max(np.abs(y))))
@@ -293,6 +315,12 @@ def detect_chords(chroma: np.ndarray, frame_s: float, segment_s: float = 1.0, of
     return out
 
 
+def _tempo_correlations(flux: np.ndarray, first: int, last: int) -> tuple[float, np.ndarray]:
+    zero = float(np.dot(flux, flux))
+    values = [np.dot(flux[:-lag], flux[lag:]) if lag else zero for lag in range(first, last + 1)]
+    return zero, np.asarray(values)
+
+
 def detect_tempo(mono: np.ndarray, sr: int) -> Dict[str, Any]:
     hop = 512
     S = stft_mag(mono, 2048, hop)
@@ -301,23 +329,27 @@ def detect_tempo(mono: np.ndarray, sr: int) -> Dict[str, Any]:
         return {"bpm": None}
     flux = flux - np.convolve(flux, np.ones(16) / 16, mode="same")
     flux = np.maximum(flux, 0)
-    ac = np.correlate(flux, flux, mode="full")[flux.size - 1:]
     fps = sr / hop
-    lags = np.arange(len(ac))
+    lags = np.arange(flux.size)
     bpm = 60 * fps / np.maximum(lags, 1)
-    sel = (bpm >= 60) & (bpm <= 200)
-    if not sel.any():
+    eligible = np.flatnonzero((bpm >= 60) & (bpm <= 200))
+    if eligible.size == 0:
         return {"bpm": None}
-    weight = np.exp(-0.5 * (np.log2(bpm[sel] / 120.0) / 0.9) ** 2)
-    scores = ac[sel] * weight
-    best = lags[sel][int(np.argmax(scores))]
-    # parabolic refinement
-    if 1 <= best < len(ac) - 1:
-        y0, y1, y2 = ac[best - 1], ac[best], ac[best + 1]
+    # The scoring range is narrow. Obtain only that range, the two
+    # interpolation neighbors, and lag zero for confidence normalization.
+    first = max(0, int(eligible[0]) - 1)
+    last = min(len(lags) - 1, int(eligible[-1]) + 1)
+    zero, local = _tempo_correlations(flux, first, last)
+    match = local[eligible - first]
+    weight = np.exp(-0.5 * (np.log2(bpm[eligible] / 120.0) / 0.9) ** 2)
+    best = eligible[int(np.argmax(match * weight))]
+    if 1 <= best < len(lags) - 1:
+        i = best - first
+        y0, y1, y2 = local[i - 1:i + 2]
         d = 0.5 * (y0 - y2) / (y0 - 2 * y1 + y2 + 1e-12)
         best = best + max(-0.5, min(0.5, d))
     tempo = 60 * fps / best
-    conf = float(ac[sel].max() / (ac[0] + 1e-12))
+    conf = float(match.max() / (zero + 1e-12))
     return {"bpm": round(float(tempo), 2), "confidence": round(conf, 3),
             "half_double": [round(float(tempo / 2), 2), round(float(tempo * 2), 2)]}
 

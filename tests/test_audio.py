@@ -147,3 +147,48 @@ def test_closed_loop_tools(mock_bridge, monkeypatch, tmp_path):
     assert "Marker/Insert Marker" in mock_bridge.link.query()["executed"]
     r = json.loads(S.auto_mix_pass(bars=1, do_gain_staging=False, fix_resonances_on=["Keys"]))
     assert "before" in r and "after" in r and "master" in r
+
+
+@pytest.mark.parametrize("frames,channels", [(12, 1), (13, 2), (4097, 1), (64000, 2)])
+def test_rust_true_peak_matches_numpy(frames, channels, monkeypatch):
+    from neocp import _native_dsp
+
+    if _native_dsp._load() is None:
+        pytest.skip("Optional Rust audio accelerator has not been built")
+    data = np.random.default_rng(74).normal(0, 0.17, (frames, channels)).astype(np.float32)
+    data[-12:, 0] = 0.4 * np.sin(np.arange(12) * np.pi / 2 + 0.5)
+    monkeypatch.setenv("CUBASE_MCP_DISABLE_RUST", "1")
+    expected = A.true_peak(data)
+    monkeypatch.delenv("CUBASE_MCP_DISABLE_RUST")
+    assert _native_dsp.true_peak(data, A._default_peak_kernels()) is not None
+    assert A.true_peak(data) == pytest.approx(expected, abs=1e-12)
+    data[0, 0] = np.nan
+    assert np.isnan(A.true_peak(data))
+
+
+def test_true_peak_routes_unsupported_input_to_numpy(monkeypatch):
+    from neocp import _native_dsp
+
+    def unexpected(*args):
+        pytest.fail("Non-default sample layout or kernel should use NumPy")
+
+    monkeypatch.setattr(_native_dsp, "_load", unexpected)
+    data = np.random.default_rng(103).normal(0, 0.14, (300, 4)).astype(np.float32)
+    assert A.true_peak(data[:, ::2]) > 0
+    assert A.true_peak(data, factor=2, taps_per_phase=8) > 0
+    assert A.true_peak(data[:5, :1].copy()) > 0
+    assert A.true_peak(data[:0]) == 0
+
+
+@pytest.mark.parametrize("rate,length", [(8000, 7), (44100, 12), (48000, 16), (96000, 10)])
+def test_bounded_tempo_correlation_matches_full(rate, length, monkeypatch):
+    signal = np.zeros(rate * length, dtype=np.float32)
+    signal[::round(rate * 60 / 84)] = 1
+    played = A.detect_tempo(signal, rate)
+
+    def full_correlation(flux, first, last):
+        all_lags = np.correlate(flux, flux, mode="full")[len(flux) - 1:]
+        return float(all_lags[0]), all_lags[first:last + 1]
+
+    monkeypatch.setattr(A, "_tempo_correlations", full_correlation)
+    assert A.detect_tempo(signal, rate) == played
