@@ -31,7 +31,10 @@ def test_reference_tools_are_callable_over_mcp(project):
         tools = {t.name for t in await mcp.list_tools()}
         assert len(reference) == 61 and set(reference) <= tools
         result = await mcp.call_tool("create_clip", {"track_index": 0, "clip_index": 0})
-        content = result.content if hasattr(result, "content") else result[0]
+        # FastMCP 1.x returns content directly or paired with structured output.
+        if isinstance(result, tuple):
+            result = result[0]
+        content = getattr(result, "content", result)
         assert json.loads(content[0].text)["result"]["length"] == 4
 
     asyncio.run(check())
