@@ -1,0 +1,13 @@
+Cubase 14 MCP contributions
+
+Copyright (c) 2026 sonakonadore
+
+This notice covers original code contributed by sonakonadore for Cubase 14
+MCP in this fork. That includes the Cubase 14 integration and DAWproject
+tools, the Rust audio accelerator and its Python adapter, and original
+additions to inherited or adapted source files. These contributions are
+licensed under the MIT terms in LICENSE.
+
+NeoCP's original copyright and MIT license are in LICENSE. The incorporated
+Ableton MCP code retains the copyright and MIT license in
+neocp/cubase14/synth/LICENSE.
